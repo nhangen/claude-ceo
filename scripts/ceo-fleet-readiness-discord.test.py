@@ -99,6 +99,14 @@ class DeliveryTests(unittest.TestCase):
                              "Fleet readiness: recovered (test)")
         self.assertEqual(post.call_count, 2)
 
+    def test_malformed_observed_failures_is_rejected_before_delivery(self):
+        state = {"active_failures": ["ml3:olla"], "observed_failures": "ml3:olla", "unknown": ["ml3:olla"]}
+        with patch.object(self.module, "urlopen") as post:
+            with self.assertRaises(ValueError):
+                self.module.deliver(state, "test", self.ack, self.pending, self.webhook)
+        post.assert_not_called()
+        self.assertFalse(self.ack.exists())
+
     def test_supported_reason_explains_warning_and_deduplicates_repeat(self):
         state = {"active_failures": [], "unknown": ["ml2:ml2:reachability"], "finding_details": {"ml2:ml2:reachability": {"code": "probe-timeout"}}}
         with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:

@@ -40,7 +40,7 @@ def deliver(state, host, ack_path, pending_path, webhook):
     failures = findings(state["active_failures"])
     actionable = [key for key in unknown if details.get(key, {}).get("actionable", True)]
     event = {"failures": failures, "warnings": [key for key in actionable if key not in failures]}
-    observed = set(state.get("observed_failures", set(failures) - set(unknown)))
+    observed = set(findings(state["observed_failures"])) if "observed_failures" in state else set(failures) - set(unknown)
     retained = [key for key in failures if key not in observed]
     if retained:
         event["retained_failures"] = retained
