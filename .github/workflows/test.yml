@@ -46,8 +46,9 @@ jobs:
           ' _ {}
       - name: ollama-agent pytest
         run: |
-          python3 -m pip install --quiet pytest
-          cd ollama-agent && python3 -m pytest -q
+          python3 -m venv "$RUNNER_TEMP/ceo-pytest"
+          "$RUNNER_TEMP/ceo-pytest/bin/python" -m pip install --quiet pytest
+          cd ollama-agent && "$RUNNER_TEMP/ceo-pytest/bin/python" -m pytest -q
   # The shell tests on macOS, because /bin/bash there is 3.2.57 and the ubuntu
   # job's bash 5 cannot see a whole class of 3.2 behavior. The one that prompted
   # this (#372): a failed redirection on a compound command does not abort under
