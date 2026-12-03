@@ -124,7 +124,19 @@ class DeliveryTests(unittest.TestCase):
         state["active_failures"] = ["gpu:trust-state"]
         with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:
             self.assertTrue(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
+            description = json.loads(post.call_args.args[0].data)["embeds"][0]["description"]
         self.assertEqual(post.call_count, 1)
+        self.assertIn("retained failure: gpu:trust-state: previously verified; current evidence inconclusive.", description)
+        self.assertEqual(json.loads(self.ack.read_text())["retained_failures"], ["gpu:trust-state"])
+
+    def test_execution_failure_state_without_observed_failures_renders_plain_failure(self):
+        state = {"active_failures": ["monitor:collector-report-execution"], "unknown": ["monitor:current-readiness-unverified"]}
+        with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:
+            self.assertTrue(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
+            description = json.loads(post.call_args.args[0].data)["embeds"][0]["description"]
+        self.assertIn("\nfailure: monitor:collector-report-execution:", description)
+        self.assertNotIn("retained failure", description)
+        self.assertNotIn("retained_failures", json.loads(self.ack.read_text()))
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
