@@ -138,6 +138,14 @@ class DeliveryTests(unittest.TestCase):
         self.assertNotIn("retained failure", description)
         self.assertNotIn("retained_failures", json.loads(self.ack.read_text()))
 
+    def test_rows_render_exit_code_and_missing_detail_fallback(self):
+        state = {"active_failures": ["gpu:api"], "observed_failures": ["gpu:api"], "unknown": ["ml2:ml2:reachability"], "finding_details": {"gpu:api": {"code": "check-failed", "exit_code": 0}}}
+        with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:
+            self.assertTrue(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
+            description = json.loads(post.call_args.args[0].data)["embeds"][0]["description"]
+        self.assertRegex(description, r"\nfailure: gpu:api: [^\n]+\. Exit code: 0\. Next:")
+        self.assertIn("\nwarning: ml2:ml2:reachability: collector provided no reason; inspect the detailed report.", description)
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
