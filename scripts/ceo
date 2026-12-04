@@ -427,7 +427,7 @@ cmd_doctor() {
   fi
 
   # plugin
-  if claude plugin list 2>/dev/null | grep -q "ceo"; then
+  if claude plugin list 2>/dev/null | grep "ceo" >/dev/null; then
     echo "  ✓ CEO plugin installed in Claude Code"
     ok=$((ok + 1))
   else
@@ -551,7 +551,7 @@ cmd_doctor() {
     case "$_rl" in "$CEO_DIR/log/cron-runs-$_self_host.log") continue ;; esac
     LC_TIME=C grep -qF -- "$_unread_prefix" "$_rl" 2>/dev/null || continue
     local _id="${_rl##*/cron-runs-}"; _id="${_id%.log}"
-    if [ -n "$_peers" ] && printf '%s\n' "$_peers" | grep -qxF -- "$_id"; then
+    if [ -n "$_peers" ] && printf '%s\n' "$_peers" | grep -xF -- "$_id" >/dev/null; then
       continue
     fi
     _unread="$_unread $(basename "$_rl")"
@@ -594,7 +594,7 @@ cmd_doctor() {
       LC_TIME=C grep -h -F -- "$_date_prefix" "${_runs_logs[@]}" 2>/dev/null \
         | grep -F -- "$_year" \
         | awk -v n="$p_name" '$0 ~ ": "n" completed$"' \
-        | grep -q . || continue
+        | grep . >/dev/null || continue
       _checked=$((_checked + 1))
       if [ -z "$_host" ] && [[ "$p_artifact" == *"{HOST}"* ]]; then
         echo "  ⚠ '$p_name' artifact template uses {HOST} but hostname -s returned empty — set CEO_HOSTNAME"
@@ -2190,7 +2190,7 @@ cmd_playbook_scan() {
           124) echo "  SKIP  $basename (ollama daemon hung — 'ollama list' timed out)"; skipped=$((skipped + 1)); continue ;;
           *)   echo "  SKIP  $basename (ollama list failed rc=$ollama_rc — daemon down? run 'ollama serve')"; skipped=$((skipped + 1)); continue ;;
         esac
-        if ! echo "$ollama_models" | grep -Fxq -- "$effective_model"; then
+        if ! echo "$ollama_models" | grep -Fx -- "$effective_model" >/dev/null; then
           echo "  SKIP  $basename (model '$effective_model' not found locally; run 'ollama pull $effective_model')"
           skipped=$((skipped + 1))
           continue
@@ -2270,7 +2270,7 @@ cmd_playbook_scan() {
 
   while IFS= read -r n; do
     [ -z "$n" ] && continue
-    if ! echo "$old_names" | grep -qx "$n"; then
+    if ! echo "$old_names" | grep -x "$n" >/dev/null; then
       echo "  ADD   $n"
       added=$((added + 1))
     else
@@ -2288,7 +2288,7 @@ cmd_playbook_scan() {
 
   while IFS= read -r n; do
     [ -z "$n" ] && continue
-    if ! echo "$new_names" | grep -qx "$n"; then
+    if ! echo "$new_names" | grep -x "$n" >/dev/null; then
       echo "  DEL   $n"
       removed=$((removed + 1))
     fi
@@ -2433,7 +2433,7 @@ _playbook_sync_bins() {
   if [ -f "$manifest" ]; then
     while IFS= read -r prev_name; do
       [ -z "$prev_name" ] && continue
-      printf '%s' "$declared_names" | grep -Fqx "$prev_name" && continue
+      printf '%s' "$declared_names" | grep -Fx "$prev_name" >/dev/null && continue
       local link="$bin_dir/$prev_name"
       [ -L "$link" ] || continue
       local tgt
@@ -2489,7 +2489,7 @@ _playbook_apply_schedule_overrides() {
   while IFS= read -r override_name; do
     [ -z "$override_name" ] && continue
 
-    if ! echo "$known_playbooks" | grep -qFx "$override_name"; then
+    if ! echo "$known_playbooks" | grep -Fx "$override_name" >/dev/null; then
       echo "WARNING: $overrides_file references unknown playbook '$override_name' — ignored" >&2
       continue
     fi
@@ -2648,7 +2648,7 @@ _schedule_list() {
     local source flag
     source=$(_schedule_source "$name")
     flag=""
-    if [ -n "$collision_schedules" ] && echo "$collision_schedules" | grep -qFx "$sched"; then
+    if [ -n "$collision_schedules" ] && echo "$collision_schedules" | grep -Fx "$sched" >/dev/null; then
       flag=" ⚠ collides"
     fi
     printf "%-20s %-22s %-12s %s%s\n" "$name" "${sched:--}" "$source" "$status" "$flag"

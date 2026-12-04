@@ -876,7 +876,7 @@ test_timeout_fallback_to_python3_when_no_timeout_bin_on_path() {
     source "$SCRIPT_DIR/ceo-gather.sh" >/dev/null 2>&1
     echo "COMPLETED|BRIEFINGS=${BRIEFINGS_TRAINING}|DEGRADED=$FILE_GATHER_DEGRADED"
     printf 'REASONS=%s\n' "$FILE_GATHER_DEGRADED_REASONS"
-    { [ -z "$_gather_timeout_bin" ] && type _ceo_timeout_with | grep -q "python3 -c" && echo "PYBRANCH=yes"; } || true
+    { [ -z "$_gather_timeout_bin" ] && type _ceo_timeout_with | grep "python3 -c" >/dev/null && echo "PYBRANCH=yes"; } || true
   )
   assert_contains "$out" "PYBRANCH=yes" "the shim must be the python3 fallback, not a timeout binary on PATH"
   assert_contains "$out" "COMPLETED|BRIEFINGS=|DEGRADED=1" \
