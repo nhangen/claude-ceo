@@ -46,7 +46,7 @@ ensure_blessings_cache() {
   # head-of-cache freshness check and the src pool read sit directly on the vault
   # mount, so a stalled mount must degrade here rather than hang the tick (#606).
   # Where no shim is in scope (count-blessings.sh standalone) they run as usual.
-  if [[ -f "$cache" ]] && _blessings_bound head -3 "$cache" 2>/dev/null | grep -q "^date: $today\$"; then
+  if [[ -f "$cache" ]] && _blessings_bound head -3 "$cache" 2>/dev/null | grep "^date: $today\$" >/dev/null; then
     return 0
   fi
 

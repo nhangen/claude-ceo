@@ -442,8 +442,8 @@ test_all_active_skill_runner_playbooks_declare_out_pattern() {
   for f in "$pdir"/*.md; do
     [ -f "$f" ] || continue
     fm=$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f{print}' "$f")
-    printf '%s\n' "$fm" | grep -qE '^runner:[[:space:]]*skill[[:space:]]*$' || continue
-    printf '%s\n' "$fm" | grep -qE '^status:[[:space:]]*(archived|disabled|retired)' && continue
+    printf '%s\n' "$fm" | grep -E '^runner:[[:space:]]*skill[[:space:]]*$' >/dev/null || continue
+    printf '%s\n' "$fm" | grep -E '^status:[[:space:]]*(archived|disabled|retired)' >/dev/null && continue
     op=$(printf '%s\n' "$fm" | grep -E '^out_pattern:' | head -1 | sed 's/^out_pattern:[[:space:]]*//')
     [ -n "$op" ] || offenders="$offenders $(basename "$f")"
   done
@@ -476,8 +476,8 @@ test_all_runnable_playbooks_declare_a_resolvable_preflight() {
     [ -f "$f" ] || continue
     fm=$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f{print}' "$f")
     # SCHEMA.md and friends live in this dir and are not playbooks.
-    printf '%s\n' "$fm" | grep -qE '^name:' || continue
-    printf '%s\n' "$fm" | grep -qE '^status:[[:space:]]*(archived|retired)' && continue
+    printf '%s\n' "$fm" | grep -E '^name:' >/dev/null || continue
+    printf '%s\n' "$fm" | grep -E '^status:[[:space:]]*(archived|retired)' >/dev/null && continue
     pf=$(printf '%s\n' "$fm" | grep -E '^preflight:' | head -1 | sed 's/^preflight:[[:space:]]*//')
     [ -n "$pf" ] || continue
     # Digits are part of a legal name — preflight_has_log_entries_after_4pm is real,

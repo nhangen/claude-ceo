@@ -169,7 +169,7 @@ if ! command -v "${TS_CMD[0]}" >/dev/null 2>&1; then
   # will record it and exit non-zero. Telling the user to run `/plugin update`
   # for something that isn't installed would be wrong advice on top of red cron.
   :
-elif "${TS_CMD[@]}" --help 2>/dev/null | grep -q -- '--credits'; then
+elif "${TS_CMD[@]}" --help 2>/dev/null | grep -- '--credits' >/dev/null; then
   TS_HAS_CREDITS=1
 else
   CAP_ALERT="token-scope in the plugin cache predates \`--credits\`, so this report cannot say whether the week is over the credit cap. Fix: run \`/plugin update\` in Claude Code."

@@ -35,7 +35,11 @@ case "$1" in
     echo "token-scope — stub"
     echo "  --since <duration>"
     [ "$SUPPORTS" = "yes" ] && echo "  --credits               weekly credit consumption vs plan cap"
-    exit 0 ;;
+    if [ "${TOKEN_SCOPE_LONG_HELP:-0}" = 1 ]; then
+      # An early hit followed by more than a pipe can hold forces a short reader to close on the writer.
+      awk 'BEGIN { for (i = 0; i < 50000; i++) print "  --example-option       example option description" }' || exit $?
+    fi
+    exit "${TOKEN_SCOPE_HELP_EXIT:-0}" ;;
   --version) echo "token-scope 9.9.9-stub"; exit 0 ;;
   --credits)
     if [ "$SUPPORTS" != "yes" ]; then
@@ -401,11 +405,19 @@ test_auth_alert_when_no_successful_turns_dedupes_and_reappears() {
 # ─── credit cap escalation ────────────────────────────────────────────────────
 
 test_report_captures_credits_when_supported() {
-  bash "$INTAKE" >/dev/null 2>&1
+  TOKEN_SCOPE_LONG_HELP=1 bash "$INTAKE" >/dev/null 2>&1
   local report
   report="$CEO_DIR/reports/token/$(date +%Y-%m-%d)-$CEO_HOSTNAME.md"
   assert_contains "$(cat "$report")" "credits vs weekly cap" "report must capture the credits section"
   assert_contains "$(cat "$report")" "worst full week in window" "cap check must state the baseline it compared against"
+}
+
+test_failed_help_with_credits_match_does_not_enable_capture() {
+  TOKEN_SCOPE_HELP_EXIT=7 bash "$INTAKE" >/dev/null 2>&1
+  local report
+  report="$CEO_DIR/reports/token/$(date +%Y-%m-%d)-$CEO_HOSTNAME.md"
+  assert_file_exists "$report" "report must still be written when help fails"
+  assert_not_contains "$(cat "$report")" "credits vs weekly cap" "matching output from failed help must not enable credits"
 }
 
 test_over_cap_but_not_worse_than_baseline_does_not_escalate() {

@@ -912,7 +912,7 @@ test_a_failed_read_is_refused_under_bash_3_2() {
     skip_test "running as root — chmod cannot make a file unreadable"
     return 0
   fi
-  if [ ! -x /bin/bash ] || ! /bin/bash --version | head -1 | grep -q "version 3"; then
+  if [ ! -x /bin/bash ] || ! /bin/bash --version | sed -n '1p' | grep "version 3" >/dev/null; then
     skip_test "no bash 3.2 at /bin/bash — guard unverifiable here"
     return 0
   fi

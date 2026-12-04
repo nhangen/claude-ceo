@@ -1152,7 +1152,7 @@ test_discovery_probes_mnt_candidates_on_wsl() {
     ceo_load_config || true
   " 2>&1)
   local probes_mnt=0
-  echo "$trace" | grep -qE '/mnt/[zc]/.*Documents/Obsidian' && probes_mnt=1
+  echo "$trace" | grep -E '/mnt/[zc]/.*Documents/Obsidian' >/dev/null && probes_mnt=1
   assert_eq "$probes_mnt" "1" "wsl discovery must probe /mnt/ candidates"
 }
 

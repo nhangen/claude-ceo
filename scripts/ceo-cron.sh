@@ -2351,7 +2351,7 @@ PLAYBOOK_CONTENT=$(safe_read "$PLAYBOOK_FILE" "$MAX_FILE_SIZE")
 # Read domain-specific training by matching frontmatter domain field
 DOMAIN_TRAINING=""
 for TF in "$CEO_DIR/training/"*.md; do
-  if [ -f "$TF" ] && head -10 "$TF" | grep -qi "domain:.*${TRIGGER%%-*}" 2>/dev/null; then
+  if [ -f "$TF" ] && head -10 "$TF" | grep -i "domain:.*${TRIGGER%%-*}" >/dev/null 2>/dev/null; then
     DOMAIN_TRAINING=$(safe_read "$TF" "$MAX_FILE_SIZE")
     break
   fi
@@ -2658,7 +2658,7 @@ END_LOG_ENTRY"
   # an auth failure and a newer Windows-side credential file was copied into
   # ~/.claude/.credentials.json, retry the claude invocation once before
   # routing back into _route_claude_failure (which would declare the fatal).
-  if [ $SINGLE_EXIT -ne 0 ] && _classify_claude_failure "$SINGLE_EXIT" "$SINGLE_RAW" | grep -q '^auth$' && [ "${CEO_AUTH_RETRY_DONE:-0}" != "1" ]; then
+  if [ $SINGLE_EXIT -ne 0 ] && _classify_claude_failure "$SINGLE_EXIT" "$SINGLE_RAW" | grep '^auth$' >/dev/null && [ "${CEO_AUTH_RETRY_DONE:-0}" != "1" ]; then
     if _maybe_wsl_creds_heal; then
       _v "WSL credential heal: retrying claude invocation once"
       export CEO_AUTH_RETRY_DONE=1
@@ -2771,7 +2771,7 @@ _v "Using model: $MODEL"
 PLAN_OUTPUT=$(cd "$VAULT" && echo "$PLAN_PROMPT" | CLAUDE_MEM_INTERNAL=1 $(_with_timeout 300) claude --print --max-turns 5 \
   --model "$MODEL" --disallowedTools "Bash,Write,Edit" 2>"$CRON_STDERR_LOG") || PLAN_EXIT=$?
 
-if [ $PLAN_EXIT -ne 0 ] && _classify_claude_failure "$PLAN_EXIT" "$PLAN_OUTPUT" | grep -q '^auth$' && [ "${CEO_AUTH_RETRY_DONE:-0}" != "1" ]; then
+if [ $PLAN_EXIT -ne 0 ] && _classify_claude_failure "$PLAN_EXIT" "$PLAN_OUTPUT" | grep '^auth$' >/dev/null && [ "${CEO_AUTH_RETRY_DONE:-0}" != "1" ]; then
   if _maybe_wsl_creds_heal; then
     _v "WSL credential heal: retrying claude plan invocation once"
     export CEO_AUTH_RETRY_DONE=1
@@ -2994,7 +2994,7 @@ END_LOG_ENTRY"
   EXEC_OUTPUT=$(cd "$VAULT" && echo "$EXEC_PROMPT" | CLAUDE_MEM_INTERNAL=1 $(_with_timeout 600) claude --print --max-turns 20 \
     --model "$MODEL" 2>>"$CRON_STDERR_LOG") || EXEC_EXIT=$?
 
-  if [ $EXEC_EXIT -ne 0 ] && _classify_claude_failure "$EXEC_EXIT" "$EXEC_OUTPUT" | grep -q '^auth$' && [ "${CEO_AUTH_RETRY_DONE:-0}" != "1" ]; then
+  if [ $EXEC_EXIT -ne 0 ] && _classify_claude_failure "$EXEC_EXIT" "$EXEC_OUTPUT" | grep '^auth$' >/dev/null && [ "${CEO_AUTH_RETRY_DONE:-0}" != "1" ]; then
     if _maybe_wsl_creds_heal; then
       _v "WSL credential heal: retrying claude exec invocation once"
       export CEO_AUTH_RETRY_DONE=1
