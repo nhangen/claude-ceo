@@ -381,7 +381,7 @@ if [ -f "$STDERR_LOG" ]; then
   [ -n "$MTIME" ] && STDERR_AGE=$((NOW_EPOCH - MTIME))
   if [ -n "$STDERR_AGE" ] && [ "$STDERR_AGE" -gt "$TRACEBACK_WINDOW" ]; then
     _log "note: monitor.stderr.log last written ${STDERR_AGE}s ago, outside the ${TRACEBACK_WINDOW}s traceback window; not scanned"
-  elif tail -c 20000 "$STDERR_LOG" 2>/dev/null | grep -qE "Traceback|FATAL|fatal error|Uncaught"; then
+  elif tail -c 20000 "$STDERR_LOG" 2>/dev/null | grep -E "Traceback|FATAL|fatal error|Uncaught" >/dev/null; then
     # Raw stderr lines can carry secrets; only the count and the matched shapes
     # leave the host (no-secrets-in-logs). The log itself has the detail.
     _matches=$(tail -c 20000 "$STDERR_LOG" 2>/dev/null | grep -oE "Traceback|FATAL|fatal error|Uncaught") || _matches=""

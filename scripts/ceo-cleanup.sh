@@ -91,7 +91,7 @@ ORPHAN_BRANCHES=""
 HAS_REPOS=false
 
 if [ -f "$REPOS_FILE" ]; then
-  if ! head -1 "$REPOS_FILE" | grep -q "Local Path"; then
+  if ! head -1 "$REPOS_FILE" | grep "Local Path" >/dev/null; then
     echo "WARNING: repos.md header doesn't contain 'Local Path' column — column parsing may be wrong"
   fi
   while IFS='|' read -r REPO_IDENT REPO_PATH; do

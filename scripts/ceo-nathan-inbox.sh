@@ -99,7 +99,7 @@ _is_flagged() {
 # qid is "done" if a Pending line carries its (qid: X) token and a [done] mark.
 _qid_done() {
   local qid="$1"
-  grep -F "(qid: $qid)" "$PENDING" 2>/dev/null | grep -q '\[done\]'
+  grep -F "(qid: $qid)" "$PENDING" 2>/dev/null | grep '\[done\]' >/dev/null
 }
 
 # question text for an open (qid: X) [ask] line (excludes [confirm] lines).
@@ -110,7 +110,7 @@ _question_for_qid() {
     | sed -E "s/^- \[ \] \[ask\][[:space:]]*\(qid: $qid\)[[:space:]]*//"
 }
 
-_qid_is_open() { grep -F "(qid: $1)" "$PENDING" 2>/dev/null | grep '^- \[ \] \[ask\]' | grep -qv '\[confirm\]'; }
+_qid_is_open() { grep -F "(qid: $1)" "$PENDING" 2>/dev/null | grep '^- \[ \] \[ask\]' | grep -v '\[confirm\]' >/dev/null; }
 
 _pending_rewrite() {  # reads an awk program on $1, atomically rewrites Pending
   local prog="$1" tmp
