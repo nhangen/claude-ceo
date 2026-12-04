@@ -1,4 +1,5 @@
 import datetime
+import hashlib
 import importlib.util
 import io
 import json
@@ -20,6 +21,7 @@ class DeliveryTests(unittest.TestCase):
             ("unknown", "probe-timeout", "probe-timeout", True),
             ("unknown", "ssh-authentication", "ssh-authentication", True),
             ("unknown", "collector-unsupported", "collector-unsupported", True),
+            ("not-required", None, None, True),
             ("pass", None, None, False),
         )
         with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:
@@ -40,13 +42,70 @@ class DeliveryTests(unittest.TestCase):
                     self.assertTrue(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
                     ack = json.loads(self.ack.read_text())
                     self.assertEqual(ack["failures"], [identity] if retained else [])
+                    self.assertEqual(ack["warnings"], [])
+                    embed = json.loads(post.call_args.args[0].data)["embeds"][0]
+                    description = embed["description"]
+                    self.assertEqual(description.count(identity), int(retained))
+                    self.assertIn("unverified/warning checks: 0.", description)
+                    info_count = int(check == "unknown" and expected_code == "collector-unsupported")
+                    self.assertIn(f"Informational coverage/skipped checks remain in the dashboard: {info_count}.", description)
+                    if retained and check != "fail":
+                        self.assertIn(f"retained failure: {identity}: previously verified; current evidence inconclusive.", description)
+                        self.assertEqual(ack["retained_failures"], [identity])
+                    elif check == "pass":
+                        self.assertEqual(embed["title"], "Fleet readiness: recovered (test)")
+                    else:
+                        self.assertIn(f"\nfailure: {identity}:", description)
                     if expected_code:
                         self.assertEqual(state["finding_details"][identity]["code"], expected_code)
                         self.assertEqual(ack["reason_codes"][identity], expected_code)
-                        payload = json.loads(post.call_args.args[0].data)
-                        self.assertIn(state["finding_details"][identity]["summary"], payload["embeds"][0]["description"])
+                        self.assertIn(state["finding_details"][identity]["summary"], description)
                     self.assertFalse(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
         self.assertEqual(post.call_count, len(transitions))
+
+    def test_legacy_overlap_ack_posts_one_corrected_payload_then_recovery(self):
+        retained = "ml3:olla"
+        warning = "ml2:reachability"
+        informational = "ml2:trust-state"
+        state = {
+            "active_failures": [retained], "observed_failures": [],
+            "unknown": [warning, informational, retained],
+            "finding_details": {
+                retained: {"code": "evidence-missing"},
+                warning: {"code": "probe-timeout"},
+                informational: {"code": "collector-unsupported"},
+            },
+        }
+        legacy = {"failures": [retained], "warnings": [warning, retained],
+                  "reason_codes": {retained: "evidence-missing", warning: "probe-timeout"}}
+        fingerprint = hashlib.sha256(json.dumps(legacy, sort_keys=True).encode()).hexdigest()
+        self.ack.write_text(json.dumps({**legacy, "schema_version": 1, "host": "test",
+                                       "fingerprint": fingerprint, "delivered_at": "2026-12-03T12:00:00Z",
+                                       "discord_message_id": "1234", "discord_channel_id": "5678"}))
+        with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:
+            self.assertTrue(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
+            description = json.loads(post.call_args.args[0].data)["embeds"][0]["description"]
+            self.assertIn("Unresolved failed checks: 1; unverified/warning checks: 1.", description)
+            self.assertIn("Informational coverage/skipped checks remain in the dashboard: 1.", description)
+            self.assertIn(f"\nwarning: {warning}:", description)
+            self.assertEqual(description.count(retained), 1)
+            self.assertNotIn(informational, description)
+            ack = json.loads(self.ack.read_text())
+            self.assertNotEqual(ack["fingerprint"], fingerprint)
+            self.assertEqual(ack["warnings"], [warning])
+            self.assertFalse(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
+            self.assertTrue(self.deliver())
+            self.assertEqual(json.loads(post.call_args.args[0].data)["embeds"][0]["title"],
+                             "Fleet readiness: recovered (test)")
+        self.assertEqual(post.call_count, 2)
+
+    def test_malformed_observed_failures_is_rejected_before_delivery(self):
+        state = {"active_failures": ["ml3:olla"], "observed_failures": "ml3:olla", "unknown": ["ml3:olla"]}
+        with patch.object(self.module, "urlopen") as post:
+            with self.assertRaises(ValueError):
+                self.module.deliver(state, "test", self.ack, self.pending, self.webhook)
+        post.assert_not_called()
+        self.assertFalse(self.ack.exists())
 
     def test_supported_reason_explains_warning_and_deduplicates_repeat(self):
         state = {"active_failures": [], "unknown": ["ml2:ml2:reachability"], "finding_details": {"ml2:ml2:reachability": {"code": "probe-timeout"}}}
@@ -65,7 +124,27 @@ class DeliveryTests(unittest.TestCase):
         state["active_failures"] = ["gpu:trust-state"]
         with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:
             self.assertTrue(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
+            description = json.loads(post.call_args.args[0].data)["embeds"][0]["description"]
         self.assertEqual(post.call_count, 1)
+        self.assertIn("retained failure: gpu:trust-state: previously verified; current evidence inconclusive.", description)
+        self.assertEqual(json.loads(self.ack.read_text())["retained_failures"], ["gpu:trust-state"])
+
+    def test_execution_failure_state_without_observed_failures_renders_plain_failure(self):
+        state = {"active_failures": ["monitor:collector-report-execution"], "unknown": ["monitor:current-readiness-unverified"]}
+        with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:
+            self.assertTrue(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
+            description = json.loads(post.call_args.args[0].data)["embeds"][0]["description"]
+        self.assertIn("\nfailure: monitor:collector-report-execution:", description)
+        self.assertNotIn("retained failure", description)
+        self.assertNotIn("retained_failures", json.loads(self.ack.read_text()))
+
+    def test_rows_render_exit_code_and_missing_detail_fallback(self):
+        state = {"active_failures": ["gpu:api"], "observed_failures": ["gpu:api"], "unknown": ["ml2:ml2:reachability"], "finding_details": {"gpu:api": {"code": "check-failed", "exit_code": 0}}}
+        with patch.object(self.module, "urlopen", side_effect=lambda *a, **k: self.response()) as post:
+            self.assertTrue(self.module.deliver(state, "test", self.ack, self.pending, self.webhook))
+            description = json.loads(post.call_args.args[0].data)["embeds"][0]["description"]
+        self.assertRegex(description, r"\nfailure: gpu:api: [^\n]+\. Exit code: 0\. Next:")
+        self.assertIn("\nwarning: ml2:ml2:reachability: collector provided no reason; inspect the detailed report.", description)
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()

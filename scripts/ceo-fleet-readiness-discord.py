@@ -37,7 +37,13 @@ def valid_receipt(value):
 def deliver(state, host, ack_path, pending_path, webhook):
     details = REPORT.clean_finding_details(state)
     unknown = findings(state["unknown"])
-    event = {"failures": findings(state["active_failures"]), "warnings": [key for key in unknown if details.get(key, {}).get("actionable", True)]}
+    failures = findings(state["active_failures"])
+    actionable = [key for key in unknown if details.get(key, {}).get("actionable", True)]
+    event = {"failures": failures, "warnings": [key for key in actionable if key not in failures]}
+    observed = set(findings(state["observed_failures"])) if "observed_failures" in state else set(failures) - set(unknown)
+    retained = [key for key in failures if key not in observed]
+    if retained:
+        event["retained_failures"] = retained
     codes = {key: details[key]["code"] for key in event["failures"] + event["warnings"] if key in details}
     if codes:
         event["reason_codes"] = codes
@@ -61,8 +67,21 @@ def deliver(state, host, ack_path, pending_path, webhook):
     destination = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query), ""))
     severity = "failures" if event["failures"] else "warnings" if event["warnings"] else "attention cleared" if unknown else "recovered"
     description = "Unresolved failed checks: " + str(len(event["failures"])) + "; unverified/warning checks: " + str(len(event["warnings"])) + ".\nCapability gaps are not automatically inference outages.\n"
-    description += "Informational coverage/skipped checks remain in the dashboard: " + str(len(unknown) - len(event["warnings"])) + ".\n"
-    description += "\n".join(("failure: " if key in event["failures"] else "warning: ") + key + (": " + details[key]["summary"] + (" Exit code: " + str(details[key]["exit_code"]) + "." if "exit_code" in details[key] else "") + " Next: " + details[key]["next_step"] if key in details else ": collector provided no reason; inspect the detailed report.") for key in event["failures"] + event["warnings"])
+    description += "Informational coverage/skipped checks remain in the dashboard: " + str(len(unknown) - len(actionable)) + ".\n"
+    rows = []
+    for key in failures + event["warnings"]:
+        detail = details.get(key)
+        reason = detail["summary"] if detail else "collector provided no reason; inspect the detailed report."
+        if detail:
+            if "exit_code" in detail:
+                reason += f" Exit code: {detail['exit_code']}."
+            reason += " Next: " + detail["next_step"]
+        if key in retained:
+            rows.append(f"retained failure: {key}: previously verified; current evidence inconclusive. {reason}")
+        else:
+            label = "failure" if key in failures else "warning"
+            rows.append(f"{label}: {key}: {reason}")
+    description += "\n".join(rows)
     payload = {"username": "CEO Fleet", "allowed_mentions": {"parse": []}, "embeds": [{"title": "Fleet readiness: " + severity + " (" + host + ")", "description": description[:3800], "color": 15158332 if event["failures"] else 16753920 if event["warnings"] else 3066993}]}
     for attempt in range(3):
         atomic_write(pending_path, json.dumps({"schema_version": 1, "host": host, "fingerprint": fingerprint, "attempted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "attempt": attempt + 1}) + "\n")
